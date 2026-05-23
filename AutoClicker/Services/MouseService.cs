@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Hosting;
 
@@ -47,6 +48,14 @@ internal static class Native
     public const uint MOD_NOREPEAT = 0x4000;
     public const uint VK_OEM_6 = 0xDD; // the ']' key on the standard keyboard layout
 
+    [DllImport("winmm.dll")]
+    public static extern uint timeBeginPeriod(uint uPeriod);
+
+    [DllImport("winmm.dll")]
+    public static extern uint timeEndPeriod(uint uPeriod);
+
+    public const uint TimerResolutionMs = 1;
+
     [StructLayout(LayoutKind.Sequential)]
     public struct POINT
     {
@@ -57,6 +66,10 @@ internal static class Native
 
 public class MouseService : BackgroundService
 {
+    // Below this remaining-time threshold, the loop spin-waits instead of sleeping.
+    // Thread.Sleep granularity, even with timeBeginPeriod(1), can drift by ~1 ms.
+    private const long SpinThresholdMs = 2;
+
     public static uint ReadPixelUnderCursor()
     {
         Native.GetCursorPos(out var p);
@@ -82,74 +95,118 @@ public class MouseService : BackgroundService
     }
 
 
-    private CancellationTokenSource? _recordingCts;
+    private volatile bool _recording;
 
-    public void ToggleRecording()
+    public void ToggleRecording() => _recording = !_recording;
+
+    protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        if (_recordingCts != null)
+        // The scan loop runs on its own dedicated thread, not the thread pool, so its
+        // timing is not subject to Task.Delay's ~15 ms timer quantum or to thread-pool
+        // wake-up jitter. Stopwatch + Thread.Sleep/SpinWait gives us sub-ms cadence
+        // once timeBeginPeriod(1) has lowered the system timer resolution.
+        var thread = new Thread(() => ScanLoop(stoppingToken))
         {
-            _recordingCts.Cancel();
-            _recordingCts.Dispose();
-            _recordingCts = null;
-        }
-        else
+            IsBackground = true,
+            Priority = ThreadPriority.Highest,
+            Name = "AutoClicker-Scan",
+        };
+        thread.Start();
+
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        stoppingToken.Register(() =>
         {
-            _recordingCts = new CancellationTokenSource();
-        }
+            thread.Join();
+            tcs.TrySetResult();
+        });
+        return tcs.Task;
     }
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    private void ScanLoop(CancellationToken stoppingToken)
     {
-        // The scanner holds GDI resources - create it once for the lifetime of the loop.
-        using var scanner = new RegionScanner();
-
-        while (!stoppingToken.IsCancellationRequested)
+        Native.timeBeginPeriod(Native.TimerResolutionMs);
+        try
         {
-            try
+            using var scanner = new RegionScanner();
+
+            var sw = Stopwatch.StartNew();
+            long nextTickMs = sw.ElapsedMilliseconds;
+
+            while (!stoppingToken.IsCancellationRequested)
             {
-                var cts = _recordingCts;
-                if (cts != null && !cts.IsCancellationRequested)
+                try
                 {
-                    bool cursorRead;
-                    Native.POINT mousePoint;
-#if DEBUG
-                    using (PerfLogger.Step("GetCursorPos"))
-#endif
+                    if (_recording)
                     {
-                        cursorRead = Native.GetCursorPos(out mousePoint);
-                    }
-
-                    bool match = false;
-                    if (cursorRead)
-                    {
+                        bool cursorRead;
+                        Native.POINT mousePoint;
 #if DEBUG
-                        using (PerfLogger.Step("ContainsMatch"))
+                        using (PerfLogger.Step("GetCursorPos"))
 #endif
                         {
-                            match = scanner.ContainsMatch(mousePoint.X, mousePoint.Y,
-                                Helpers.PatternOffsetX, Helpers.PatternOffsetY,
-                                Helpers.Lfp, Helpers.Tolerance);
+                            cursorRead = Native.GetCursorPos(out mousePoint);
                         }
-                    }
 
-                    if (match)
-                    {
-#if DEBUG
-                        using (PerfLogger.Step("ClickLeft"))
-#endif
+                        bool match = false;
+                        if (cursorRead)
                         {
-                            ClickLeft();
+#if DEBUG
+                            using (PerfLogger.Step("ContainsMatch"))
+#endif
+                            {
+                                match = scanner.ContainsMatch(mousePoint.X, mousePoint.Y,
+                                    Helpers.PatternOffsetX, Helpers.PatternOffsetY,
+                                    Helpers.Lfp, Helpers.Tolerance);
+                            }
+                        }
+
+                        if (match)
+                        {
+#if DEBUG
+                            using (PerfLogger.Step("ClickLeft"))
+#endif
+                            {
+                                ClickLeft();
+                            }
                         }
                     }
                 }
-            }
-            catch (Exception ex)
-            {
-                // A single error must not kill the whole loop - log it and keep going.
-                Console.WriteLine("Scan error: {0}", ex);
-            }
+                catch (Exception ex)
+                {
+                    // A single error must not kill the whole loop - log it and keep going.
+                    Console.WriteLine("Scan error: {0}", ex);
+                }
 
-            await Task.Delay(Helpers.ScanIntervalMs, stoppingToken).ContinueWith(_ => { }, stoppingToken);
+                nextTickMs += Helpers.ScanIntervalMs;
+                long now = sw.ElapsedMilliseconds;
+                // If a slow scan made us fall behind, resync the schedule instead of
+                // burning through a catch-up burst of back-to-back iterations.
+                if (nextTickMs < now)
+                {
+                    nextTickMs = now;
+                    continue;
+                }
+
+                long remaining = nextTickMs - now;
+                if (remaining > SpinThresholdMs)
+                {
+                    try
+                    {
+                        Thread.Sleep((int)(remaining - 1));
+                    }
+                    catch (ThreadInterruptedException)
+                    {
+                    }
+                }
+                while (sw.ElapsedMilliseconds < nextTickMs && !stoppingToken.IsCancellationRequested)
+                {
+                    Thread.SpinWait(64);
+                }
+            }
+        }
+        finally
+        {
+            Native.timeEndPeriod(Native.TimerResolutionMs);
         }
     }
 
@@ -164,8 +221,7 @@ public class MouseService : BackgroundService
 
     public override void Dispose()
     {
-        _recordingCts?.Cancel();
-        _recordingCts?.Dispose();
+        _recording = false;
         base.Dispose();
     }
 }

@@ -21,7 +21,7 @@ public static class Helpers
     // Default values for detection settings.
     public const byte DefaultColorChannel = 255;
     public const int DefaultTolerance = 50;
-    public const int DefaultScanIntervalMs = 6;
+    public const int DefaultScanIntervalMs = 1;
 
     // Allowed value ranges - used to validate input from the UI.
     public const int MinChannelValue = 0;
