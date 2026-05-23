@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -30,6 +31,9 @@ public partial class MainWindow : Window
     // Blocks writing settings back to Helpers while the controls are being populated.
     private bool _settingsReady;
 
+    // Suppresses the SelectionChanged handler while the initial language is being selected.
+    private bool _suppressLanguageChange;
+
     [Experimental("WPF0001")]
     public MainWindow(MouseService mouseService)
     {
@@ -37,6 +41,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         this.ThemeMode = ThemeMode.Dark;
         LoadDetectionSettings();
+        InitLanguageCombo();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -281,6 +286,63 @@ public partial class MainWindow : Window
     private static Color ToColor(Pixel p) => Color.FromRgb(p.R, p.G, p.B);
 
     private static Pixel ToPixel(Color c) => new(c.R, c.G, c.B);
+
+    /// <summary>Selects the combo entry that matches the current UI culture.</summary>
+    private void InitLanguageCombo()
+    {
+        string current = (Strings.Culture ?? CultureInfo.CurrentUICulture).TwoLetterISOLanguageName;
+
+        _suppressLanguageChange = true;
+        try
+        {
+            foreach (ComboBoxItem item in LanguageCombo.Items)
+            {
+                if ((item.Tag as string) == current)
+                {
+                    LanguageCombo.SelectedItem = item;
+                    return;
+                }
+            }
+            LanguageCombo.SelectedIndex = 0; // fallback to English
+        }
+        finally
+        {
+            _suppressLanguageChange = false;
+        }
+    }
+
+    private void LanguageCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressLanguageChange)
+            return;
+
+        if (LanguageCombo.SelectedItem is not ComboBoxItem item || item.Tag is not string tag)
+            return;
+
+        var culture = CultureInfo.GetCultureInfo(tag);
+        if (Equals(culture, Strings.Culture ?? CultureInfo.CurrentUICulture))
+            return;
+
+        Strings.Culture = culture;
+        CultureInfo.CurrentUICulture = culture;
+        CultureInfo.DefaultThreadCurrentUICulture = culture;
+
+        // x:Static bindings do not refresh in place, so swap the window for a fresh instance.
+#pragma warning disable WPF0001
+        var replacement = new MainWindow(_mouseService)
+#pragma warning restore WPF0001
+        {
+            Left = Left,
+            Top = Top,
+            Width = Width,
+            Height = Height,
+            WindowState = WindowState
+        };
+
+        Application.Current.MainWindow = replacement;
+        replacement.Show();
+        Close();
+    }
 
     private void BtnStartScanPixels(object sender, MouseButtonEventArgs e)
     {

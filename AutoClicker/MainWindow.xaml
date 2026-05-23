@@ -9,6 +9,7 @@
         Title="{x:Static res:Strings.AppTitle}"
         Width="540" Height="660"
         MinWidth="440" MinHeight="520"
+        MaxWidth="1280" MaxHeight="720"
         FontFamily="Segoe UI"
         TextOptions.TextFormattingMode="Display"
         Background="{StaticResource WindowBackgroundBrush}">
@@ -38,6 +39,22 @@
                     <StackPanel>
                         <TextBlock Style="{StaticResource CardHeaderStyle}"
                                    Text="{x:Static res:Strings.CardControlHeader}"/>
+
+                        <Grid Margin="0,0,0,12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" MinWidth="118" SharedSizeGroup="FieldLabel"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Style="{StaticResource FieldLabelStyle}"
+                                       Text="{x:Static res:Strings.LabelLanguage}"/>
+                            <ComboBox Grid.Column="1" x:Name="LanguageCombo"
+                                      HorizontalAlignment="Left" Width="170"
+                                      SelectionChanged="LanguageCombo_SelectionChanged">
+                                <ComboBoxItem Tag="en" Content="English"/>
+                                <ComboBoxItem Tag="pl" Content="Polski"/>
+                            </ComboBox>
+                        </Grid>
+
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" MinWidth="118" SharedSizeGroup="FieldLabel"/>
@@ -71,12 +88,12 @@
                                        Text="{x:Static res:Strings.LabelScanArea}"/>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                 <TextBlock Text="X" Style="{StaticResource FieldLabelStyle}" Margin="0,0,6,0"/>
-                                <TextBox x:Name="TxtX" Text="10" Width="62" MaxLength="2"
+                                <TextBox x:Name="TxtX" Text="10" Width="100px" MaxLength="2"
                                          AcceptsTab="False" TextAlignment="Center"
                                          PreviewTextInput="NumberValidationTextBox"
                                          DataObject.Pasting="TextBoxPasting"/>
                                 <TextBlock Text="Y" Style="{StaticResource FieldLabelStyle}" Margin="14,0,6,0"/>
-                                <TextBox x:Name="TxtY" Text="10" Width="62" MaxLength="2"
+                                <TextBox x:Name="TxtY" Text="10" Width="100px" MaxLength="2"
                                          AcceptsTab="False" TextAlignment="Center"
                                          PreviewTextInput="NumberValidationTextBox"
                                          DataObject.Pasting="TextBoxPasting"/>
@@ -93,7 +110,7 @@
                             <TextBlock Grid.Column="0" Style="{StaticResource FieldLabelStyle}"
                                        Text="{x:Static res:Strings.LabelTolerance}"/>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                <TextBox x:Name="TxtTolerance" Width="74" MaxLength="3"
+                                <TextBox x:Name="TxtTolerance" Width="100" MaxLength="3"
                                          AcceptsTab="False" TextAlignment="Center"
                                          PreviewTextInput="NumberValidationTextBox"
                                          DataObject.Pasting="TextBoxPasting"

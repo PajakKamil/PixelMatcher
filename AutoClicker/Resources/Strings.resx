@@ -48,6 +48,10 @@
     <value>DETECTION</value>
   </data>
 
+  <data name="LabelLanguage" xml:space="preserve">
+    <value>Language</value>
+  </data>
+
   <data name="LabelRecordingShortcut" xml:space="preserve">
     <value>Recording shortcut</value>
   </data>

@@ -27,6 +27,8 @@ public static class Strings
     public static string CardControlHeader => Get();
     public static string CardDetectionHeader => Get();
 
+    public static string LabelLanguage => Get();
+
     public static string LabelRecordingShortcut => Get();
     public static string TooltipHotkey => Get();
 

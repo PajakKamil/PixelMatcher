@@ -48,6 +48,10 @@
     <value>WYKRYWANIE</value>
   </data>
 
+  <data name="LabelLanguage" xml:space="preserve">
+    <value>Jezyk</value>
+  </data>
+
   <data name="LabelRecordingShortcut" xml:space="preserve">
     <value>Skrot nagrywania</value>
   </data>
