@@ -4,8 +4,9 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:AutoClicker"
+        xmlns:res="clr-namespace:AutoClicker.Resources"
         mc:Ignorable="d"
-        Title="Auto Clicker"
+        Title="{x:Static res:Strings.AppTitle}"
         Width="540" Height="660"
         MinWidth="440" MinHeight="520"
         FontFamily="Segoe UI"
@@ -18,34 +19,35 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- Naglowek -->
+        <!-- Header -->
         <StackPanel Grid.Row="0" Margin="28,26,28,6">
-            <TextBlock Text="Auto Clicker" FontSize="26" FontWeight="SemiBold"
+            <TextBlock Text="{x:Static res:Strings.AppTitle}" FontSize="26" FontWeight="SemiBold"
                        Foreground="{StaticResource PrimaryTextBrush}"/>
-            <TextBlock Text="Klika automatycznie, gdy pod kursorem pojawi sie szukany kolor."
+            <TextBlock Text="{x:Static res:Strings.AppSubtitle}"
                        FontSize="12.5" Margin="0,3,0,0"
                        Foreground="{StaticResource MutedTextBrush}"/>
         </StackPanel>
 
-        <!-- Tresc (przewijalna, szerokosc dopasowuje sie do okna) -->
+        <!-- Content (scrollable, width follows the window) -->
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled" Padding="28,10,28,12">
             <StackPanel Grid.IsSharedSizeScope="True" MaxWidth="560">
 
-                <!-- Karta: sterowanie -->
+                <!-- Card: controls -->
                 <Border Style="{StaticResource CardStyle}">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource CardHeaderStyle}" Text="STEROWANIE"/>
+                        <TextBlock Style="{StaticResource CardHeaderStyle}"
+                                   Text="{x:Static res:Strings.CardControlHeader}"/>
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" MinWidth="118" SharedSizeGroup="FieldLabel"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Style="{StaticResource FieldLabelStyle}"
-                                       Text="Skrot nagrywania"/>
+                                       Text="{x:Static res:Strings.LabelRecordingShortcut}"/>
                             <TextBox Grid.Column="1" x:Name="TxtHotkey"
                                      IsReadOnly="True" Cursor="Hand" TextAlignment="Center"
-                                     ToolTip="Kliknij i nacisnij kombinacje klawiszy (wymagany min. jeden modyfikator)"
+                                     ToolTip="{x:Static res:Strings.TooltipHotkey}"
                                      GotKeyboardFocus="HotkeyBox_GotKeyboardFocus"
                                      LostKeyboardFocus="HotkeyBox_LostKeyboardFocus"
                                      PreviewKeyDown="HotkeyBox_PreviewKeyDown"/>
@@ -53,19 +55,20 @@
                     </StackPanel>
                 </Border>
 
-                <!-- Karta: wykrywanie -->
+                <!-- Card: detection -->
                 <Border Style="{StaticResource CardStyle}" Margin="0,14,0,0">
                     <StackPanel>
-                        <TextBlock Style="{StaticResource CardHeaderStyle}" Text="WYKRYWANIE"/>
+                        <TextBlock Style="{StaticResource CardHeaderStyle}"
+                                   Text="{x:Static res:Strings.CardDetectionHeader}"/>
 
-                        <!-- Obszar skanu -->
+                        <!-- Scan area -->
                         <Grid Margin="0,0,0,12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" MinWidth="118" SharedSizeGroup="FieldLabel"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Style="{StaticResource FieldLabelStyle}"
-                                       Text="Obszar skanu"/>
+                                       Text="{x:Static res:Strings.LabelScanArea}"/>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                 <TextBlock Text="X" Style="{StaticResource FieldLabelStyle}" Margin="0,0,6,0"/>
                                 <TextBox x:Name="TxtX" Text="10" Width="62" MaxLength="2"
@@ -77,18 +80,18 @@
                                          AcceptsTab="False" TextAlignment="Center"
                                          PreviewTextInput="NumberValidationTextBox"
                                          DataObject.Pasting="TextBoxPasting"/>
-                                <TextBlock Text="px" Style="{StaticResource HintTextStyle}"/>
+                                <TextBlock Text="{x:Static res:Strings.UnitPixels}" Style="{StaticResource HintTextStyle}"/>
                             </StackPanel>
                         </Grid>
 
-                        <!-- Tolerancja -->
+                        <!-- Tolerance -->
                         <Grid Margin="0,0,0,12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" MinWidth="118" SharedSizeGroup="FieldLabel"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Style="{StaticResource FieldLabelStyle}"
-                                       Text="Tolerancja"/>
+                                       Text="{x:Static res:Strings.LabelTolerance}"/>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                 <TextBox x:Name="TxtTolerance" Width="74" MaxLength="3"
                                          AcceptsTab="False" TextAlignment="Center"
@@ -96,18 +99,18 @@
                                          DataObject.Pasting="TextBoxPasting"
                                          TextChanged="TxtTolerance_TextChanged"
                                          LostFocus="Setting_LostFocus"/>
-                                <TextBlock Text="0-255 na kanal R/G/B" Style="{StaticResource HintTextStyle}"/>
+                                <TextBlock Text="{x:Static res:Strings.HintTolerance}" Style="{StaticResource HintTextStyle}"/>
                             </StackPanel>
                         </Grid>
 
-                        <!-- Szukany kolor -->
+                        <!-- Target color -->
                         <Grid Margin="0,0,0,12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" MinWidth="118" SharedSizeGroup="FieldLabel"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Style="{StaticResource FieldLabelStyle}"
-                                       Text="Szukany kolor"/>
+                                       Text="{x:Static res:Strings.LabelTargetColor}"/>
                             <Button Grid.Column="1" x:Name="ColorSwatchButton"
                                     HorizontalAlignment="Left" Padding="6"
                                     Style="{StaticResource SubtleButtonStyle}"
@@ -125,14 +128,14 @@
                             </Button>
                         </Grid>
 
-                        <!-- Interwal skanu -->
+                        <!-- Scan interval -->
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" MinWidth="118" SharedSizeGroup="FieldLabel"/>
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <TextBlock Grid.Column="0" Style="{StaticResource FieldLabelStyle}"
-                                       Text="Interwal skanu"/>
+                                       Text="{x:Static res:Strings.LabelScanInterval}"/>
                             <StackPanel Grid.Column="1" Orientation="Horizontal">
                                 <TextBox x:Name="TxtInterval" Width="74" MaxLength="4"
                                          AcceptsTab="False" TextAlignment="Center"
@@ -140,7 +143,7 @@
                                          DataObject.Pasting="TextBoxPasting"
                                          TextChanged="TxtInterval_TextChanged"
                                          LostFocus="Setting_LostFocus"/>
-                                <TextBlock Text="ms (1-1000)" Style="{StaticResource HintTextStyle}"/>
+                                <TextBlock Text="{x:Static res:Strings.HintScanInterval}" Style="{StaticResource HintTextStyle}"/>
                             </StackPanel>
                         </Grid>
                     </StackPanel>
@@ -148,18 +151,19 @@
             </StackPanel>
         </ScrollViewer>
 
-        <!-- Popup z color pickerem (kotwiczony do przycisku koloru) -->
+        <!-- Color picker popup (anchored to the color button) -->
         <Popup x:Name="ColorPickerPopup" StaysOpen="True"
                Placement="Bottom" VerticalOffset="6" AllowsTransparency="True"
                PlacementTarget="{Binding ElementName=ColorSwatchButton}">
             <local:ColorPicker x:Name="Picker" Margin="10"/>
         </Popup>
 
-        <!-- Stopka -->
+        <!-- Footer -->
         <Border Grid.Row="2" Background="{StaticResource CardBackgroundBrush}"
                 BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="0,1,0,0"
                 Padding="28,16">
-            <Button x:Name="BtnRecord" Tag="0" Content="Start recording"
+            <Button x:Name="BtnRecord" Tag="0"
+                    Content="{x:Static res:Strings.ButtonStartRecording}"
                     FontSize="14.5" HorizontalAlignment="Stretch"
                     Style="{StaticResource AccentButtonStyle}"
                     PreviewMouseDown="BtnStartScanPixels"/>

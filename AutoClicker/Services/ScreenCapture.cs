@@ -7,22 +7,22 @@ using System.Windows.Media.Imaging;
 namespace AutoClicker.Services;
 
 /// <summary>
-/// Jednorazowe przechwycenie calego wirtualnego pulpitu do obrazu WPF.
-/// Uzywane przez pipete - to pojedyncze wywolanie, wiec GDI BitBlt jest tu w pelni
-/// wystarczajacy (brak goracej petli, w odroznieniu od skanera regionu).
+/// One-shot capture of the entire virtual desktop into a WPF image.
+/// Used by the eyedropper - this is a single call, so GDI BitBlt is entirely sufficient
+/// here (no hot loop, unlike the region scanner).
 /// </summary>
 internal static class ScreenCapture
 {
     private const uint SRCCOPY = 0x00CC0020;
 
-    // Indeksy GetSystemMetrics opisujace prostokat wirtualnego pulpitu (wszystkie monitory).
+    // GetSystemMetrics indices describing the virtual-desktop rectangle (all monitors).
     private const int SM_XVIRTUALSCREEN = 76;
     private const int SM_YVIRTUALSCREEN = 77;
     private const int SM_CXVIRTUALSCREEN = 78;
     private const int SM_CYVIRTUALSCREEN = 79;
 
     /// <summary>
-    /// Zwraca zamrozony zrzut calego wirtualnego pulpitu w formacie Bgra32.
+    /// Returns a frozen screenshot of the entire virtual desktop in Bgra32 format.
     /// </summary>
     public static BitmapSource CaptureVirtualScreen()
     {
@@ -43,7 +43,7 @@ internal static class ScreenCapture
             BitmapSource raw = Imaging.CreateBitmapSourceFromHBitmap(
                 bitmap, IntPtr.Zero, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
 
-            // Ujednolicamy format - dzieki temu odczyt pojedynczego piksela ma staly uklad bajtow.
+            // Normalize the format - this gives a single-pixel read a consistent byte layout.
             var converted = new FormatConvertedBitmap(raw, PixelFormats.Bgra32, null, 0);
             converted.Freeze();
             return converted;

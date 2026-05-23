@@ -45,7 +45,7 @@ internal static class Native
     public const uint MOD_SHIFT = 0x0004;
     public const uint MOD_WIN = 0x0008;
     public const uint MOD_NOREPEAT = 0x4000;
-    public const uint VK_OEM_6 = 0xDD; // klawisz ']' na standardowym ukladzie klawiatury
+    public const uint VK_OEM_6 = 0xDD; // the ']' key on the standard keyboard layout
 
     [StructLayout(LayoutKind.Sequential)]
     public struct POINT
@@ -100,7 +100,7 @@ public class MouseService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        // Skaner trzyma zasoby GDI - tworzymy go raz na caly czas dzialania petli.
+        // The scanner holds GDI resources - create it once for the lifetime of the loop.
         using var scanner = new RegionScanner();
 
         while (!stoppingToken.IsCancellationRequested)
@@ -145,7 +145,7 @@ public class MouseService : BackgroundService
             }
             catch (Exception ex)
             {
-                // Pojedynczy blad nie moze ubic calej petli - logujemy i lecimy dalej.
+                // A single error must not kill the whole loop - log it and keep going.
                 Console.WriteLine("Scan error: {0}", ex);
             }
 
@@ -154,7 +154,7 @@ public class MouseService : BackgroundService
     }
 
     /// <summary>
-    /// Pelne klikniecie lewym przyciskiem (wcisniecie + zwolnienie) w biezacej pozycji kursora.
+    /// A full left-button click (press + release) at the current cursor position.
     /// </summary>
     private static void ClickLeft()
     {

@@ -7,13 +7,13 @@ using AutoClicker.Services;
 namespace AutoClicker;
 
 /// <summary>
-/// Pipeta: pokazuje zamrozony zrzut calego pulpitu na pelnym ekranie i pozwala
-/// klawiszem myszy pobrac kolor dowolnego piksela. Zrzut jest nieprzezroczysty,
-/// dzieki czemu okno odbiera mysz wszedzie, a kolor czytany jest dokladnie z bitmapy.
+/// Eyedropper: shows a full-screen frozen screenshot of the entire desktop and lets the
+/// user pick the color of any pixel with the mouse. The screenshot is opaque, so the
+/// window captures the mouse everywhere and the color is read directly from the bitmap.
 /// </summary>
 public partial class EyedropperWindow : Window
 {
-    // O tyle pikseli panel podgladu jest odsuniety od kursora.
+    // Offset, in pixels, between the cursor and the preview panel.
     private const double PreviewCursorOffset = 24;
 
     private const int BytesPerPixel = 4;
@@ -21,7 +21,7 @@ public partial class EyedropperWindow : Window
     private readonly BitmapSource _screenshot;
     private readonly byte[] _pixel = new byte[BytesPerPixel];
 
-    /// <summary>Pobrany kolor - wazny tylko gdy <see cref="Window.ShowDialog"/> zwroci true.</summary>
+    /// <summary>The picked color - only valid when <see cref="Window.ShowDialog"/> returns true.</summary>
     public Color PickedColor { get; private set; }
 
     private EyedropperWindow()
@@ -31,7 +31,7 @@ public partial class EyedropperWindow : Window
         _screenshot = ScreenCapture.CaptureVirtualScreen();
         ScreenImage.Source = _screenshot;
 
-        // Pokryj caly wirtualny pulpit (wszystkie monitory). Wymiary SystemParameters sa w DIP.
+        // Cover the entire virtual desktop (all monitors). SystemParameters values are in DIPs.
         Left = SystemParameters.VirtualScreenLeft;
         Top = SystemParameters.VirtualScreenTop;
         Width = SystemParameters.VirtualScreenWidth;
@@ -49,7 +49,7 @@ public partial class EyedropperWindow : Window
     }
 
     /// <summary>
-    /// Otwiera pipete modalnie i zwraca pobrany kolor albo <c>null</c>, gdy anulowano.
+    /// Opens the eyedropper modally and returns the picked color, or <c>null</c> if canceled.
     /// </summary>
     public static Color? Pick(Window? owner)
     {
@@ -72,10 +72,10 @@ public partial class EyedropperWindow : Window
             DialogResult = false;
     }
 
-    /// <summary>Czyta kolor zamrozonego zrzutu w punkcie podanym we wspolrzednych kontrolki Image.</summary>
+    /// <summary>Reads the color of the frozen screenshot at the given Image-control coordinates.</summary>
     private Color SampleAt(Point positionInImage)
     {
-        // Image jest rozciagniety (Stretch=Fill) na rozmiar okna w DIP - przeliczamy na piksele zrzutu.
+        // The Image is stretched (Stretch=Fill) to the window size in DIPs - convert to screenshot pixels.
         double scaleX = _screenshot.PixelWidth / ScreenImage.ActualWidth;
         double scaleY = _screenshot.PixelHeight / ScreenImage.ActualHeight;
 
@@ -92,7 +92,7 @@ public partial class EyedropperWindow : Window
         PreviewSwatch.Background = new SolidColorBrush(color);
         PreviewLabel.Text = $"#{color.R:X2}{color.G:X2}{color.B:X2}    ({color.R}, {color.G}, {color.B})";
 
-        // Domyslnie panel jest na prawo-dol od kursora; przy krawedzi ekranu odbijamy go.
+        // By default the panel sits below-right of the cursor; flip it when near a screen edge.
         double x = positionInImage.X + PreviewCursorOffset;
         double y = positionInImage.Y + PreviewCursorOffset;
 

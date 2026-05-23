@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
+using AutoClicker.Resources;
 using SharpGen.Runtime;
 using Vortice.Direct3D;
 using Vortice.Direct3D11;
@@ -10,54 +11,54 @@ using Vortice.Mathematics;
 namespace AutoClicker.Services;
 
 /// <summary>
-/// Skanuje prostokatny obszar ekranu w poszukiwaniu pixela zgodnego (w tolerancji)
-/// z zadanym kolorem.
+/// Scans a rectangular screen region for a pixel matching (within tolerance) the
+/// given color.
 ///
-/// Wydajnosc:
-/// - przechwytywanie ekranu idzie przez DXGI Desktop Duplication - klatka pulpitu
-///   zyje po stronie GPU, bez kosztownego zrzutu calej kompozycji DWM do RAM przy
-///   kazdym wywolaniu (tym wlasnie bylo wczesniejsze GDI BitBlt);
-/// - <c>AcquireNextFrame</c> z zerowym timeoutem zwraca natychmiast: gdy pulpit sie
-///   nie zmienil, ponownie uzywamy poprzedniej kopii zamiast czekac na nowa klatke;
-/// - z kopii pulpitu kopiowany jest na GPU jedynie maly obszar wokol kursora, po czym
-///   trafia on do malej tekstury staging czytelnej dla CPU;
-/// - obszar przepisywany jest do ciaglego bufora i skanowany sciezka SIMD (AVX2,
-///   8 pixeli na iteracje) z fallbackiem skalarnym.
+/// Performance:
+/// - screen capture goes through DXGI Desktop Duplication - the desktop frame lives
+///   on the GPU, avoiding the costly full DWM-composition copy into RAM on every call
+///   (which is what the earlier GDI BitBlt was doing);
+/// - <c>AcquireNextFrame</c> with a zero timeout returns immediately: if the desktop
+///   has not changed, the previous copy is reused instead of waiting for a new frame;
+/// - only a small region around the cursor is copied on the GPU into a small staging
+///   texture that is readable by the CPU;
+/// - the region is copied into a contiguous buffer and scanned with a SIMD path (AVX2,
+///   8 pixels per iteration) with a scalar fallback.
 ///
-/// Instancja nie jest bezpieczna watkowo - powinna byc uzywana z jednego watku.
+/// The instance is not thread-safe - it must be used from a single thread.
 /// </summary>
 public sealed unsafe class RegionScanner : IDisposable
 {
     private const int BitsPerByte = 8;
-    private const int AlphaMask = 0x00FFFFFF; // pixel BGRA bez kanalu alfa
+    private const int AlphaMask = 0x00FFFFFF; // BGRA pixel without the alpha channel
     private const int MaxChannelValue = 255;
-    private const int Avx2PixelStride = 8; // pixeli na jedna iteracje Vector256
+    private const int Avx2PixelStride = 8; // pixels per single Vector256 iteration
     private const int BytesPerPixel = 4;
 
-    // AcquireNextFrame: 0 ms => natychmiastowy zwrot, gdy nie ma nowej klatki (cache).
+    // AcquireNextFrame: 0 ms => immediate return when no new frame is available (cache).
     private const uint AcquireTimeoutImmediateMs = 0;
-    // Pierwsza klatka: czekamy chwile, zeby kopia pulpitu nie pozostala pusta.
+    // First frame: wait briefly so the desktop copy does not stay empty.
     private const uint AcquireTimeoutFirstFrameMs = 200;
 
     private readonly ID3D11Device _device;
     private readonly ID3D11DeviceContext _context;
     private readonly IDXGIAdapter _adapter;
 
-    // Duplikacja dotyczy jednego monitora - tego, na ktorym aktualnie jest kursor.
+    // Duplication targets a single monitor - the one the cursor is currently on.
     private IDXGIOutputDuplication? _duplication;
     private int _outputLeft;
     private int _outputTop;
     private int _outputRight;
     private int _outputBottom;
 
-    // Pelna kopia pulpitu z ostatniej klatki (tekstura GPU).
+    // Full copy of the desktop from the latest frame (GPU texture).
     private ID3D11Texture2D? _desktopCopy;
     private int _desktopWidth;
     private int _desktopHeight;
     private Format _desktopFormat;
 
-    private ID3D11Texture2D? _staging; // maly obszar wokol kursora, czytelny dla CPU
-    private uint* _bits;               // ciagly bufor pixeli pod skan SIMD
+    private ID3D11Texture2D? _staging; // small region around the cursor, CPU-readable
+    private uint* _bits;               // contiguous pixel buffer for the SIMD scan
     private int _width;
     private int _height;
 
@@ -70,7 +71,8 @@ public sealed unsafe class RegionScanner : IDisposable
         if (hr.Failure || device is null)
         {
             throw new InvalidOperationException(
-                $"Nie udalo sie utworzyc urzadzenia Direct3D11 (hr=0x{hr.Code:X8}).");
+                string.Format(System.Globalization.CultureInfo.CurrentCulture,
+                    Strings.ErrorDirect3DDeviceCreation, hr.Code));
         }
 
         _device = device;
@@ -81,9 +83,9 @@ public sealed unsafe class RegionScanner : IDisposable
     }
 
     /// <summary>
-    /// Kopiuje obszar [centerX +/- halfWidth, centerY +/- halfHeight] z ekranu i sprawdza,
-    /// czy zawiera pixel zgodny z <paramref name="target"/> w granicach <paramref name="tolerance"/>
-    /// na kazdym z kanalow R, G, B.
+    /// Copies the area [centerX +/- halfWidth, centerY +/- halfHeight] from the screen and
+    /// checks whether it contains a pixel matching <paramref name="target"/> within
+    /// <paramref name="tolerance"/> on each of the R, G, B channels.
     /// </summary>
     public bool ContainsMatch(int centerX, int centerY, int halfWidth, int halfHeight,
         Pixel target, int tolerance)
@@ -101,7 +103,7 @@ public sealed unsafe class RegionScanner : IDisposable
 
         if (!ready)
         {
-            return false; // kursor poza monitorami albo duplikacja chwilowo niedostepna
+            return false; // cursor outside all monitors or duplication temporarily unavailable
         }
 
         bool haveFrame;
@@ -119,8 +121,8 @@ public sealed unsafe class RegionScanner : IDisposable
 
         EnsureBuffers(width, height);
 
-        // Obszar w ukladzie wspolrzednych monitora; przycinamy go do krawedzi ekranu,
-        // bo kursor blisko brzegu daje obszar wystajacy poza pulpit.
+        // Region in monitor-local coordinates; clamp it to the screen edges, since a
+        // cursor near the edge would produce a region extending beyond the desktop.
         int localX = centerX - _outputLeft;
         int localY = centerY - _outputTop;
         int left = Math.Clamp(localX - halfWidth, 0, _desktopWidth);
@@ -139,7 +141,7 @@ public sealed unsafe class RegionScanner : IDisposable
         using (PerfLogger.Step("CopyRegion"))
 #endif
         {
-            // GPU kopiuje tylko maly wycinek kopii pulpitu do tekstury staging.
+            // The GPU copies only a small slice of the desktop copy into the staging texture.
             _context.CopySubresourceRegion(_staging!, 0, 0, 0, 0, _desktopCopy!, 0,
                 new Box(left, top, 0, right, bottom, 1));
         }
@@ -153,7 +155,7 @@ public sealed unsafe class RegionScanner : IDisposable
             CopyStagingToBuffer(copyWidth, copyHeight);
         }
 
-        // Tolerancja >= 255 oznacza, ze dowolny pixel pasuje; ograniczamy do zakresu kanalu.
+        // Tolerance >= 255 means any pixel matches; clamp to the channel range.
         tolerance = Math.Clamp(tolerance, 0, MaxChannelValue);
 
         bool found;
@@ -170,9 +172,9 @@ public sealed unsafe class RegionScanner : IDisposable
     }
 
     /// <summary>
-    /// Upewnia sie, ze duplikacja dotyczy monitora, na ktorym jest kursor. Gdy kursor
-    /// przeszedl na inny monitor (lub duplikacji jeszcze nie ma), tworzy ja od nowa.
-    /// Zwraca false, gdy kursor jest poza wszystkimi monitorami.
+    /// Ensures the duplication targets the monitor where the cursor currently is. When
+    /// the cursor moved to a different monitor (or no duplication exists yet), it is
+    /// recreated. Returns false when the cursor is outside all monitors.
     /// </summary>
     private bool EnsureDuplication(int x, int y)
     {
@@ -188,7 +190,7 @@ public sealed unsafe class RegionScanner : IDisposable
             Result hr = _adapter.EnumOutputs(i, out IDXGIOutput? output);
             if (hr.Failure || output is null)
             {
-                break; // koniec listy monitorow
+                break; // end of the monitor list
             }
 
             using (output)
@@ -206,7 +208,7 @@ public sealed unsafe class RegionScanner : IDisposable
                 }
                 catch (SharpGenException)
                 {
-                    // Duplikacja moze sie nie udac (np. inny proces juz duplikuje ten monitor).
+                    // Duplication can fail (e.g. another process already duplicates this monitor).
                     return false;
                 }
 
@@ -225,8 +227,8 @@ public sealed unsafe class RegionScanner : IDisposable
         => x >= _outputLeft && x < _outputRight && y >= _outputTop && y < _outputBottom;
 
     /// <summary>
-    /// Pobiera najnowsza klatke pulpitu do <see cref="_desktopCopy"/>. Gdy pulpit sie
-    /// nie zmienil (timeout), zostaje poprzednia kopia. Zwraca false, gdy kopii nie ma.
+    /// Fetches the latest desktop frame into <see cref="_desktopCopy"/>. When the desktop
+    /// has not changed (timeout), the previous copy is kept. Returns false when no copy exists.
     /// </summary>
     private bool RefreshDesktopCopy()
     {
@@ -236,13 +238,13 @@ public sealed unsafe class RegionScanner : IDisposable
 
         if (hr == Vortice.DXGI.ResultCode.WaitTimeout)
         {
-            // Pulpit bez zmian - korzystamy z poprzedniej kopii (o ile jest).
+            // Desktop unchanged - use the previous copy (if any).
             return _desktopCopy != null;
         }
 
         if (hr.Failure || resource is null)
         {
-            // Najczesciej AccessLost (zmiana rozdzielczosci, pelny ekran) - odtworzymy duplikacje.
+            // Most often AccessLost (resolution change, fullscreen) - recreate the duplication.
             DisposeDuplication();
             return false;
         }
@@ -262,7 +264,7 @@ public sealed unsafe class RegionScanner : IDisposable
         return true;
     }
 
-    /// <summary>(Re)tworzy teksture kopii pulpitu, gdy zmienil sie rozmiar lub format ekranu.</summary>
+    /// <summary>(Re)creates the desktop-copy texture when the screen size or format changed.</summary>
     private void EnsureDesktopCopy(Texture2DDescription frameDesc)
     {
         if (_desktopCopy != null
@@ -295,8 +297,8 @@ public sealed unsafe class RegionScanner : IDisposable
     }
 
     /// <summary>
-    /// (Re)tworzy teksture staging i ciagly bufor pixeli tylko wtedy, gdy zmienil sie
-    /// rozmiar skanowanego obszaru.
+    /// (Re)creates the staging texture and contiguous pixel buffer only when the size
+    /// of the scanned region has changed.
     /// </summary>
     private void EnsureBuffers(int width, int height)
     {
@@ -331,9 +333,9 @@ public sealed unsafe class RegionScanner : IDisposable
     }
 
     /// <summary>
-    /// Mapuje teksture staging i przepisuje obszar wiersz po wierszu do ciaglego bufora.
-    /// RowPitch staging bywa wyrownany (wiekszy niz szerokosc obszaru) - kopia wierszami
-    /// daje ciagly bufor, po ktorym skan SIMD idzie jednym przebiegiem.
+    /// Maps the staging texture and copies the region row by row into the contiguous buffer.
+    /// The staging RowPitch may be aligned (larger than the region width) - copying row by
+    /// row produces a contiguous buffer that the SIMD scan can sweep in one pass.
     /// </summary>
     private void CopyStagingToBuffer(int copyWidth, int copyHeight)
     {
@@ -359,9 +361,9 @@ public sealed unsafe class RegionScanner : IDisposable
     }
 
     /// <summary>
-    /// Sciezka SIMD: porownuje po 8 pixeli naraz. Roznica bezwzgledna liczona jest przez
-    /// odejmowanie z nasyceniem (|a-b| = sat(a-b) | sat(b-a)); kanal miesci sie w tolerancji,
-    /// gdy po nasyceniu o tolerancje zostaje bajt 0.
+    /// SIMD path: compares 8 pixels at a time. Absolute difference is computed via
+    /// saturating subtraction (|a-b| = sat(a-b) | sat(b-a)); a channel is within
+    /// tolerance when the saturating subtraction by tolerance yields 0.
     /// </summary>
     private bool ScanAvx2(int pixelCount, Pixel target, int tolerance)
     {
@@ -385,13 +387,13 @@ public sealed unsafe class RegionScanner : IDisposable
                 Avx2.SubtractSaturate(pixels, targetVec),
                 Avx2.SubtractSaturate(targetVec, pixels));
 
-            // Wyzeruj kanal alfa kazdego pixela - nie bierzemy go pod uwage.
+            // Zero out the alpha channel of each pixel - it is not considered.
             Vector256<uint> masked = Avx2.And(absDiff.AsUInt32(), alphaMaskVec);
 
-            // Kanal w tolerancji <=> bajt == 0 po odjeciu tolerancji z nasyceniem.
+            // Channel within tolerance <=> byte == 0 after saturating subtraction of tolerance.
             Vector256<byte> within = Avx2.SubtractSaturate(masked.AsByte(), toleranceVec);
 
-            // Pixel pasuje <=> wszystkie 4 bajty == 0 <=> caly uint == 0.
+            // Pixel matches <=> all 4 bytes == 0 <=> the whole uint == 0.
             Vector256<uint> matched = Avx2.CompareEqual(within.AsUInt32(), zeroVec);
 
             if (Avx2.MoveMask(matched.AsByte()) != 0)
@@ -400,7 +402,7 @@ public sealed unsafe class RegionScanner : IDisposable
             }
         }
 
-        // Ogon: mniej niz 8 pixeli, ktore nie weszly do wektora.
+        // Tail: fewer than 8 pixels that did not fit into a vector.
         return ScanScalarFrom(i, pixelCount, target, tolerance);
     }
 
@@ -408,8 +410,8 @@ public sealed unsafe class RegionScanner : IDisposable
         => ScanScalarFrom(0, pixelCount, target, tolerance);
 
     /// <summary>
-    /// Bezgaleziowy test tolerancji: roznica miesci sie w [-tol, tol]
-    /// <=> (uint)(diff + tol) &lt;= 2*tol (przekroczenie ujemne zawija sie w duza liczbe).
+    /// Branchless tolerance test: a difference is within [-tol, tol]
+    /// <=> (uint)(diff + tol) &lt;= 2*tol (negative overflow wraps to a large number).
     /// </summary>
     private bool ScanScalarFrom(int start, int pixelCount, Pixel target, int tolerance)
     {
@@ -448,7 +450,7 @@ public sealed unsafe class RegionScanner : IDisposable
         _outputRight = 0;
         _outputBottom = 0;
 
-        // Format pulpitu moze sie zmienic miedzy monitorami - wymus odtworzenie staging.
+        // The desktop format can differ between monitors - force the staging to be recreated.
         _width = 0;
         _height = 0;
     }

@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
+using AutoClicker.Resources;
 using AutoClicker.Services;
 
 namespace AutoClicker;
@@ -14,19 +15,19 @@ namespace AutoClicker;
 /// </summary>
 public partial class MainWindow : Window
 {
-    private const int OverlayRefreshMs = 16; // ~60 odswiezen na sekunde
-    private const int RecordHotkeyId = 9000; // dowolny unikalny identyfikator skrotu
+    private const int OverlayRefreshMs = 16; // ~60 refreshes per second
+    private const int RecordHotkeyId = 9000; // any unique hotkey identifier
 
     private readonly MouseService _mouseService;
     private OverlayWindow? _overlay;
     private DispatcherTimer? _overlayTimer;
     private IntPtr _hwnd;
 
-    // Aktualnie wybrany globalny skrot (flagi MOD_* + wirtualny kod klawisza).
+    // Currently selected global shortcut (MOD_* flags + virtual key code).
     private uint _hotkeyModifiers;
     private uint _hotkeyVk;
 
-    // Blokuje zapis ustawien do Helpers w trakcie poczatkowego wypelniania pol.
+    // Blocks writing settings back to Helpers while the controls are being populated.
     private bool _settingsReady;
 
     [Experimental("WPF0001")]
@@ -42,19 +43,19 @@ public partial class MainWindow : Window
     {
         base.OnSourceInitialized(e);
 
-        // Globalny skrot dziala niezaleznie od tego, ktore okno ma fokus.
+        // A global hotkey works regardless of which window has focus.
         _hwnd = new WindowInteropHelper(this).Handle;
         HwndSource.FromHwnd(_hwnd)?.AddHook(HwndHook);
 
-        // Domyslny skrot: Ctrl+Alt+]
+        // Default shortcut: Ctrl+Alt+]
         _hotkeyModifiers = Native.MOD_CONTROL | Native.MOD_ALT;
         _hotkeyVk = Native.VK_OEM_6;
 
         if (!TryRegisterRecordHotkey(_hotkeyModifiers, _hotkeyVk))
         {
             MessageBox.Show(
-                "Nie udalo sie zarejestrowac domyslnego skrotu - mozesz ustawic wlasny w polu na gorze okna.",
-                "Auto Clicker", MessageBoxButton.OK, MessageBoxImage.Warning);
+                Strings.HotkeyRegistrationFailed,
+                Strings.AppTitle, MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
         TxtHotkey.Text = FormatHotkey(_hotkeyModifiers, _hotkeyVk);
@@ -78,7 +79,8 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Wyrejestrowuje poprzedni skrot i rejestruje nowy. Zwraca false, gdy kombinacja jest zajeta.
+    /// Unregisters the previous shortcut and registers a new one. Returns false when
+    /// the combination is already taken.
     /// </summary>
     private bool TryRegisterRecordHotkey(uint modifiers, uint virtualKey)
     {
@@ -88,14 +90,14 @@ public partial class MainWindow : Window
 
     private void HotkeyBox_GotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
-        // Na czas nagrywania wylaczamy skrot, zeby sam siebie nie wyzwalal.
+        // Disable the hotkey while recording so it cannot trigger itself.
         Native.UnregisterHotKey(_hwnd, RecordHotkeyId);
-        TxtHotkey.Text = "Press a key combination...";
+        TxtHotkey.Text = Strings.HotkeyPrompt;
     }
 
     private void HotkeyBox_LostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
-        // Przywracamy aktualny skrot (np. gdy uzytkownik wyszedl bez wyboru).
+        // Restore the current shortcut (e.g. user left without picking one).
         TryRegisterRecordHotkey(_hotkeyModifiers, _hotkeyVk);
         TxtHotkey.Text = FormatHotkey(_hotkeyModifiers, _hotkeyVk);
     }
@@ -104,16 +106,16 @@ public partial class MainWindow : Window
     {
         e.Handled = true;
 
-        // Przy wcisnietym Alt prawdziwy klawisz trafia do SystemKey.
+        // With Alt held, the real key arrives in SystemKey.
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;
 
         if (key == Key.Escape)
         {
-            Keyboard.ClearFocus(); // anuluj - LostKeyboardFocus przywroci poprzedni skrot
+            Keyboard.ClearFocus(); // cancel - LostKeyboardFocus will restore the previous shortcut
             return;
         }
 
-        // Ignorujemy same modyfikatory - czekamy na klawisz glowny.
+        // Ignore bare modifiers - wait for the main key.
         if (key is Key.LeftCtrl or Key.RightCtrl
                 or Key.LeftAlt or Key.RightAlt
                 or Key.LeftShift or Key.RightShift
@@ -124,10 +126,10 @@ public partial class MainWindow : Window
 
         ModifierKeys mods = Keyboard.Modifiers;
 
-        // Globalny skrot bez modyfikatora przechwytywalby zwykly klawisz w calym systemie.
+        // A global hotkey without a modifier would swallow a plain key system-wide.
         if (mods == ModifierKeys.None)
         {
-            TxtHotkey.Text = "Add a modifier: Ctrl, Alt or Shift";
+            TxtHotkey.Text = Strings.HotkeyNeedsModifier;
             return;
         }
 
@@ -139,11 +141,11 @@ public partial class MainWindow : Window
             _hotkeyModifiers = win32Mods;
             _hotkeyVk = vk;
             TxtHotkey.Text = FormatHotkey(win32Mods, vk);
-            Keyboard.ClearFocus(); // zakoncz nagrywanie
+            Keyboard.ClearFocus(); // finish recording
         }
         else
         {
-            TxtHotkey.Text = "Combination unavailable - try another";
+            TxtHotkey.Text = Strings.HotkeyUnavailable;
         }
     }
 
@@ -169,7 +171,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Czytelna nazwa klawisza - upraszcza brzydkie nazwy z enuma Key (D1 -> 1, OemCloseBrackets -> ]).
+    /// Readable key name - simplifies ugly names from the Key enum (D1 -> 1, OemCloseBrackets -> ]).
     /// </summary>
     private static string KeyDisplayName(Key key) => key switch
     {
@@ -211,7 +213,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Wczytuje biezace ustawienia z <see cref="Helpers"/> do kontrolek i podpina color picker.
+    /// Loads the current settings from <see cref="Helpers"/> into the controls and wires up the color picker.
     /// </summary>
     private void LoadDetectionSettings()
     {
@@ -225,7 +227,7 @@ public partial class MainWindow : Window
         _settingsReady = true;
     }
 
-    /// <summary>Przepisuje liczbowe ustawienia z <see cref="Helpers"/> do pol tekstowych.</summary>
+    /// <summary>Copies numeric settings from <see cref="Helpers"/> into the text fields.</summary>
     private void SyncNumericSettingTexts()
     {
         TxtTolerance.Text = Helpers.Tolerance.ToString();
@@ -251,8 +253,8 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Po opuszczeniu pola przywraca w nim wartosc faktycznie zapisana w ustawieniach,
-    /// dzieki czemu tekst nie "klamie" (np. po wpisaniu liczby spoza zakresu).
+    /// After the field loses focus, restore the value actually stored in settings so the
+    /// text never "lies" (e.g. after typing an out-of-range number).
     /// </summary>
     private void Setting_LostFocus(object sender, RoutedEventArgs e)
     {
@@ -269,7 +271,7 @@ public partial class MainWindow : Window
         UpdateColorSwatch(color);
     }
 
-    /// <summary>Aktualizuje kafelek koloru i etykiete HEX przy przycisku wyboru koloru.</summary>
+    /// <summary>Updates the color swatch and HEX label next to the color picker button.</summary>
     private void UpdateColorSwatch(Color color)
     {
         ColorChip.Background = new SolidColorBrush(color);
@@ -289,7 +291,7 @@ public partial class MainWindow : Window
     {
         BtnRecord.Tag = (string)BtnRecord.Tag == "1" ? "0" : "1";
         bool recording = (string)BtnRecord.Tag == "1";
-        BtnRecord.Content = recording ? "Stop recording" : "Start recording";
+        BtnRecord.Content = recording ? Strings.ButtonStopRecording : Strings.ButtonStartRecording;
         _mouseService.ToggleRecording();
 
         if (recording)
@@ -302,7 +304,7 @@ public partial class MainWindow : Window
     {
         ColorPickerPopup.IsOpen = false;
 
-        // Tworzymy swieze okno przy kazdym starcie - unika to bledow ze starym stanem okna.
+        // Build a fresh window for every start - avoids errors from stale window state.
         _overlay = new OverlayWindow { Owner = this };
         _overlay.Show();
 
@@ -311,7 +313,7 @@ public partial class MainWindow : Window
             Helpers.PatternOffsetX = sizeX;
             Helpers.PatternOffsetY = sizeY;
         }
-        
+
         _overlayTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(OverlayRefreshMs) };
         _overlayTimer.Tick += OverlayTimerTick;
         _overlayTimer.Start();

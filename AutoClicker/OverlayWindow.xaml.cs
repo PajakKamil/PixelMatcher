@@ -7,7 +7,8 @@ using AutoClicker.Services;
 namespace AutoClicker;
 
 /// <summary>
-/// Przezroczysta nakladka na caly pulpit, na ktorej rysowany jest prostokat wokol kursora.
+/// A transparent overlay spanning the entire desktop, on which a rectangle around
+/// the cursor is drawn.
 /// </summary>
 public partial class OverlayWindow : Window
 {
@@ -15,7 +16,7 @@ public partial class OverlayWindow : Window
     {
         InitializeComponent();
 
-        // Pokryj caly wirtualny pulpit (wszystkie monitory). Wymiary SystemParameters sa w DIP.
+        // Cover the entire virtual desktop (all monitors). SystemParameters values are in DIPs.
         Left = SystemParameters.VirtualScreenLeft;
         Top = SystemParameters.VirtualScreenTop;
         Width = SystemParameters.VirtualScreenWidth;
@@ -26,7 +27,7 @@ public partial class OverlayWindow : Window
 
     private void OnSourceInitialized(object? sender, EventArgs e)
     {
-        // Sprawia, ze okno jest "klikalne na wylot" - klikniecia trafiaja do okien pod spodem.
+        // Makes the window "click-through" - clicks reach the windows underneath.
         var hwnd = new WindowInteropHelper(this).Handle;
         int exStyle = Native.GetWindowLong(hwnd, Native.GWL_EXSTYLE);
         Native.SetWindowLong(hwnd, Native.GWL_EXSTYLE,
@@ -34,15 +35,15 @@ public partial class OverlayWindow : Window
     }
 
     /// <summary>
-    /// Rysuje prostokat wysrodkowany na kursorze.
+    /// Draws a rectangle centered on the cursor.
     /// </summary>
-    /// <param name="cursorPhysicalX">Pozycja X kursora w pikselach fizycznych (z GetCursorPos).</param>
-    /// <param name="cursorPhysicalY">Pozycja Y kursora w pikselach fizycznych (z GetCursorPos).</param>
-    /// <param name="sizeX">Szerokosc prostokata.</param>
-    /// <param name="sizeY">Wysokosc prostokata.</param>
+    /// <param name="cursorPhysicalX">Cursor X position in physical pixels (from GetCursorPos).</param>
+    /// <param name="cursorPhysicalY">Cursor Y position in physical pixels (from GetCursorPos).</param>
+    /// <param name="sizeX">Rectangle width.</param>
+    /// <param name="sizeY">Rectangle height.</param>
     public void UpdateRectangle(int cursorPhysicalX, int cursorPhysicalY, double sizeX, double sizeY)
     {
-        // GetCursorPos zwraca piksele fizyczne; WPF Canvas uzywa DIP -> przeliczamy przez DPI.
+        // GetCursorPos returns physical pixels; the WPF Canvas uses DIPs - convert via DPI.
         DpiScale dpi = VisualTreeHelper.GetDpi(this);
         double cursorX = cursorPhysicalX / dpi.DpiScaleX - SystemParameters.VirtualScreenLeft;
         double cursorY = cursorPhysicalY / dpi.DpiScaleY - SystemParameters.VirtualScreenTop;

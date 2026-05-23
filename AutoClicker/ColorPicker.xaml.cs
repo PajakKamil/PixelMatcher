@@ -7,12 +7,12 @@ using System.Windows.Media;
 namespace AutoClicker;
 
 /// <summary>
-/// Kontrolka wyboru koloru: pole nasycenie/jasnosc (HSV), pasek barwy, pola HEX/RGB
-/// oraz pipeta pobierajaca kolor z dowolnego piksela ekranu.
+/// Color picker control: saturation/value square (HSV), hue bar, HEX/RGB inputs,
+/// and an eyedropper for picking the color of any pixel on the screen.
 /// </summary>
 public partial class ColorPicker : UserControl
 {
-    // Wymiary elementow interaktywnych - musza odpowiadac wartosciom z XAML.
+    // Dimensions of the interactive elements - must match the values from XAML.
     private const double SvBoxWidth = 220;
     private const double SvBoxHeight = 170;
     private const double HueBoxHeight = 170;
@@ -23,15 +23,15 @@ public partial class ColorPicker : UserControl
     private const int ChannelMax = 255;
     private const int HexDigitCount = 6;
 
-    // Zrodlo prawdy: barwa/nasycenie/jasnosc. RGB i HEX sa z nich wyliczane.
+    // Source of truth: hue/saturation/value. RGB and HEX are derived from them.
     private double _hue;        // 0..360
     private double _saturation; // 0..1
     private double _value;      // 0..1
 
-    // Blokuje petle zwrotne, gdy <see cref="Refresh"/> sam wpisuje tekst do pol.
+    // Prevents feedback loops while <see cref="Refresh"/> writes text into the fields itself.
     private bool _updating;
 
-    /// <summary>Zglaszane przy kazdej zmianie koloru (przeciagniecie, wpisanie, pipeta).</summary>
+    /// <summary>Raised on every color change (drag, typing, eyedropper).</summary>
     public event EventHandler<Color>? ColorChanged;
 
     public Color SelectedColor { get; private set; } = Colors.White;
@@ -42,7 +42,7 @@ public partial class ColorPicker : UserControl
         SetColor(Colors.White, raiseEvent: false);
     }
 
-    /// <summary>Ustawia kolor z zewnatrz - bez zglaszania <see cref="ColorChanged"/>.</summary>
+    /// <summary>Sets the color from outside - without raising <see cref="ColorChanged"/>.</summary>
     public void SetColor(Color color) => SetColor(color, raiseEvent: false);
 
     private void SetColor(Color color, bool raiseEvent)
@@ -55,7 +55,7 @@ public partial class ColorPicker : UserControl
             ColorChanged?.Invoke(this, SelectedColor);
     }
 
-    /// <summary>Przelicza HSV na kolor i odswieza widok - po zmianie w polu SV lub na pasku barwy.</summary>
+    /// <summary>Converts HSV to a color and refreshes the view - after a change in the SV field or hue bar.</summary>
     private void ApplyHsv()
     {
         var (r, g, b) = HsvToRgb(_hue, _saturation, _value);
@@ -64,7 +64,7 @@ public partial class ColorPicker : UserControl
         ColorChanged?.Invoke(this, SelectedColor);
     }
 
-    /// <summary>Synchronizuje wszystkie elementy widoku z biezacym kolorem i HSV.</summary>
+    /// <summary>Synchronizes every view element with the current color and HSV values.</summary>
     private void Refresh()
     {
         _updating = true;
@@ -87,7 +87,7 @@ public partial class ColorPicker : UserControl
         _updating = false;
     }
 
-    // ===== Pole nasycenie/jasnosc =====
+    // ===== Saturation/value square =====
 
     private void SvBox_MouseDown(object sender, MouseButtonEventArgs e)
     {
@@ -110,7 +110,7 @@ public partial class ColorPicker : UserControl
         ApplyHsv();
     }
 
-    // ===== Pasek barwy =====
+    // ===== Hue bar =====
 
     private void HueBox_MouseDown(object sender, MouseButtonEventArgs e)
     {
@@ -132,7 +132,7 @@ public partial class ColorPicker : UserControl
         ApplyHsv();
     }
 
-    // ===== Pola tekstowe =====
+    // ===== Text fields =====
 
     private void HexBox_KeyDown(object sender, KeyEventArgs e)
     {
@@ -150,7 +150,7 @@ public partial class ColorPicker : UserControl
         if (TryParseHex(HexBox.Text, out Color color))
             SetColor(color, raiseEvent: true);
         else
-            Refresh(); // niepoprawny wpis - przywroc poprawna wartosc do pola
+            Refresh(); // invalid entry - restore the correct value into the field
     }
 
     private void RgbBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -169,7 +169,7 @@ public partial class ColorPicker : UserControl
     private void DigitOnly_PreviewTextInput(object sender, TextCompositionEventArgs e)
         => e.Handled = !e.Text.All(char.IsDigit);
 
-    // ===== Pipeta =====
+    // ===== Eyedropper =====
 
     private void EyedropperButton_Click(object sender, RoutedEventArgs e)
     {
@@ -178,7 +178,7 @@ public partial class ColorPicker : UserControl
             SetColor(color, raiseEvent: true);
     }
 
-    // ===== Pomocnicze =====
+    // ===== Helpers =====
 
     private static byte ParseChannel(string text, byte fallback)
         => int.TryParse(text, out int v) ? (byte)Math.Clamp(v, 0, ChannelMax) : fallback;
@@ -200,7 +200,7 @@ public partial class ColorPicker : UserControl
         return true;
     }
 
-    /// <summary>Konwersja RGB -> HSV. Zwraca barwe 0..360 oraz nasycenie i jasnosc 0..1.</summary>
+    /// <summary>RGB -> HSV conversion. Returns hue 0..360 and saturation/value 0..1.</summary>
     private static (double h, double s, double v) RgbToHsv(byte r, byte g, byte b)
     {
         double rd = r / 255.0, gd = g / 255.0, bd = b / 255.0;
@@ -221,7 +221,7 @@ public partial class ColorPicker : UserControl
         return (h, s, max);
     }
 
-    /// <summary>Konwersja HSV -> RGB. Barwa w stopniach, nasycenie i jasnosc 0..1.</summary>
+    /// <summary>HSV -> RGB conversion. Hue in degrees, saturation/value 0..1.</summary>
     private static (byte r, byte g, byte b) HsvToRgb(double h, double s, double v)
     {
         h %= 360;

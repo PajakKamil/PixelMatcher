@@ -5,20 +5,20 @@ using System.Text;
 namespace AutoClicker.Services;
 
 /// <summary>
-/// Lekki agregator pomiarow wydajnosci - kompilowany wylacznie w konfiguracji DEBUG.
-/// Zbiera czasy nazwanych krokow i co <see cref="ReportIntervalMs"/> ms wypisuje
-/// podsumowanie, zeby nie zalewac logu osobnym wpisem przy kazdej klatce skanu.
+/// Lightweight performance-measurement aggregator - compiled only in the DEBUG
+/// configuration. It collects the timings of named steps and prints a summary every
+/// <see cref="ReportIntervalMs"/> ms so the log is not flooded with one entry per scan frame.
 ///
-/// Uzycie:
-///     using (PerfLogger.Step("BitBlt")) { ... mierzony kod ... }
+/// Usage:
+///     using (PerfLogger.Step("BitBlt")) { ... measured code ... }
 ///
-/// W konfiguracji Release cala klasa znika. Aby calkowicie pozbyc sie loggerow,
-/// wystarczy usunac bloki "#if DEBUG ... #endif" w miejscach wywolan - bez nich
-/// kod dziala dokladnie tak samo, tylko bez pomiarow.
+/// In the Release configuration the entire class disappears. To get rid of the loggers
+/// entirely, simply remove the "#if DEBUG ... #endif" blocks at the call sites - without
+/// them the code behaves exactly the same, just without measurements.
 /// </summary>
 internal static class PerfLogger
 {
-    /// <summary>Co ile milisekund wypisywane jest zbiorcze podsumowanie.</summary>
+    /// <summary>How often, in milliseconds, the aggregated summary is printed.</summary>
     private const int ReportIntervalMs = 1000;
 
     private sealed class Stat
@@ -33,8 +33,8 @@ internal static class PerfLogger
     private static readonly Stopwatch ReportClock = Stopwatch.StartNew();
 
     /// <summary>
-    /// Rozpoczyna pomiar nazwanego kroku. Zwrocony uchwyt nalezy zwolnic (najlepiej
-    /// przez <c>using</c>) - moment zwolnienia konczy pomiar i zapisuje wynik.
+    /// Starts a named-step measurement. The returned handle should be disposed (preferably
+    /// via <c>using</c>) - disposal ends the measurement and records the result.
     /// </summary>
     public static Measure Step(string name) => new(name);
 
@@ -80,18 +80,18 @@ internal static class PerfLogger
     }
 
     /// <summary>
-    /// Wypisuje kroki posortowane wg lacznego czasu malejaco - waskie gardlo lada na gorze.
+    /// Prints steps sorted by total time, descending - the bottleneck lands at the top.
     /// </summary>
     private static void Report()
     {
         var sb = new StringBuilder();
-        sb.AppendLine("[PERF] czasy krokow (ostatnia sekunda, sortowane wg sumy):");
+        sb.AppendLine("[PERF] step times (last second, sorted by total):");
 
         foreach (var (name, stat) in Stats.OrderByDescending(kv => kv.Value.TotalMs))
         {
             double avgMs = stat.Count > 0 ? stat.TotalMs / stat.Count : 0;
             sb.AppendLine(
-                $"  {name,-16} n={stat.Count,-6} avg={avgMs,8:F3} ms  max={stat.MaxMs,8:F3} ms  suma={stat.TotalMs,9:F2} ms");
+                $"  {name,-16} n={stat.Count,-6} avg={avgMs,8:F3} ms  max={stat.MaxMs,8:F3} ms  total={stat.TotalMs,9:F2} ms");
         }
 
         Debug.Write(sb.ToString());

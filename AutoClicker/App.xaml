@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Application.Resources>
 
-        <!-- ===== Paleta (ciemny motyw) ===== -->
+        <!-- ===== Palette (dark theme) ===== -->
         <SolidColorBrush x:Key="WindowBackgroundBrush" Color="#17171C"/>
         <SolidColorBrush x:Key="CardBackgroundBrush"   Color="#23232B"/>
         <SolidColorBrush x:Key="CardBorderBrush"       Color="#34343F"/>
@@ -15,7 +15,7 @@
         <SolidColorBrush x:Key="PrimaryTextBrush"      Color="#EDEDF2"/>
         <SolidColorBrush x:Key="MutedTextBrush"        Color="#9A9AA8"/>
 
-        <!-- ===== TextBox (styl domyslny dla calej aplikacji) ===== -->
+        <!-- ===== TextBox (default style for the whole application) ===== -->
         <Style TargetType="TextBox">
             <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
             <Setter Property="CaretBrush" Value="{StaticResource PrimaryTextBrush}"/>
@@ -54,7 +54,7 @@
             </Setter>
         </Style>
 
-        <!-- ===== Przycisk akcentowany ===== -->
+        <!-- ===== Accent button ===== -->
         <Style x:Key="AccentButtonStyle" TargetType="Button">
             <Setter Property="Foreground" Value="White"/>
             <Setter Property="Background" Value="{StaticResource AccentBrush}"/>
@@ -86,7 +86,7 @@
             </Setter>
         </Style>
 
-        <!-- ===== Przycisk drugorzedny ===== -->
+        <!-- ===== Subtle button ===== -->
         <Style x:Key="SubtleButtonStyle" TargetType="Button">
             <Setter Property="Foreground" Value="{StaticResource PrimaryTextBrush}"/>
             <Setter Property="Background" Value="{StaticResource InputBackgroundBrush}"/>
@@ -121,7 +121,7 @@
             </Setter>
         </Style>
 
-        <!-- ===== Karta ===== -->
+        <!-- ===== Card ===== -->
         <Style x:Key="CardStyle" TargetType="Border">
             <Setter Property="Background" Value="{StaticResource CardBackgroundBrush}"/>
             <Setter Property="BorderBrush" Value="{StaticResource CardBorderBrush}"/>
@@ -130,7 +130,7 @@
             <Setter Property="Padding" Value="18,16"/>
         </Style>
 
-        <!-- ===== Style tekstu ===== -->
+        <!-- ===== Text styles ===== -->
         <Style x:Key="CardHeaderStyle" TargetType="TextBlock">
             <Setter Property="Foreground" Value="{StaticResource MutedTextBrush}"/>
             <Setter Property="FontSize" Value="11"/>
