@@ -1,0 +1,121 @@
+<UserControl x:Class="AutoClicker.ColorPicker"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Border Background="{StaticResource CardBackgroundBrush}"
+            BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1"
+            CornerRadius="12" Padding="14">
+        <Border.Effect>
+            <DropShadowEffect Color="Black" BlurRadius="18" ShadowDepth="4" Opacity="0.55"/>
+        </Border.Effect>
+
+        <StackPanel Width="262">
+
+            <!-- Pole nasycenie/jasnosc + pasek barwy -->
+            <StackPanel Orientation="Horizontal">
+                <Grid x:Name="SvBox" Width="220" Height="170" Cursor="Cross"
+                      MouseLeftButtonDown="SvBox_MouseDown"
+                      MouseMove="SvBox_MouseMove"
+                      MouseLeftButtonUp="SvBox_MouseUp">
+                    <Rectangle x:Name="SvHueLayer"/>
+                    <Rectangle>
+                        <Rectangle.Fill>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                <GradientStop Offset="0" Color="#FFFFFFFF"/>
+                                <GradientStop Offset="1" Color="#00FFFFFF"/>
+                            </LinearGradientBrush>
+                        </Rectangle.Fill>
+                    </Rectangle>
+                    <Rectangle>
+                        <Rectangle.Fill>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Offset="0" Color="#00000000"/>
+                                <GradientStop Offset="1" Color="#FF000000"/>
+                            </LinearGradientBrush>
+                        </Rectangle.Fill>
+                    </Rectangle>
+                    <Rectangle Stroke="{StaticResource CardBorderBrush}" StrokeThickness="1"/>
+                    <Canvas x:Name="SvThumbLayer" IsHitTestVisible="False">
+                        <Ellipse x:Name="SvThumb" Width="14" Height="14"
+                                 Stroke="White" StrokeThickness="2"/>
+                    </Canvas>
+                </Grid>
+
+                <Grid x:Name="HueBox" Width="26" Height="170" Margin="12,0,0,0" Cursor="Cross"
+                      MouseLeftButtonDown="HueBox_MouseDown"
+                      MouseMove="HueBox_MouseMove"
+                      MouseLeftButtonUp="HueBox_MouseUp">
+                    <Rectangle>
+                        <Rectangle.Fill>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                <GradientStop Offset="0.000" Color="#FFFF0000"/>
+                                <GradientStop Offset="0.167" Color="#FFFFFF00"/>
+                                <GradientStop Offset="0.333" Color="#FF00FF00"/>
+                                <GradientStop Offset="0.500" Color="#FF00FFFF"/>
+                                <GradientStop Offset="0.667" Color="#FF0000FF"/>
+                                <GradientStop Offset="0.833" Color="#FFFF00FF"/>
+                                <GradientStop Offset="1.000" Color="#FFFF0000"/>
+                            </LinearGradientBrush>
+                        </Rectangle.Fill>
+                    </Rectangle>
+                    <Rectangle Stroke="{StaticResource CardBorderBrush}" StrokeThickness="1"/>
+                    <Canvas x:Name="HueThumbLayer" IsHitTestVisible="False">
+                        <Border x:Name="HueThumb" Width="26" Height="6" CornerRadius="2"
+                                Background="#66FFFFFF" BorderBrush="White" BorderThickness="1.5"/>
+                    </Canvas>
+                </Grid>
+            </StackPanel>
+
+            <!-- Podglad + HEX -->
+            <Grid Margin="0,14,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Border x:Name="PreviewSwatch" Grid.Column="0" Width="40" Height="34"
+                        CornerRadius="6" BorderThickness="1"
+                        BorderBrush="{StaticResource CardBorderBrush}"/>
+                <TextBox x:Name="HexBox" Grid.Column="1" Margin="10,0,0,0" MaxLength="7"
+                         FontFamily="Consolas" TextAlignment="Center"
+                         KeyDown="HexBox_KeyDown" LostFocus="HexBox_LostFocus"/>
+            </Grid>
+
+            <!-- RGB -->
+            <Grid Margin="0,10,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="8"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="8"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <DockPanel Grid.Column="0">
+                    <TextBlock DockPanel.Dock="Left" Text="R" Margin="0,0,6,0"
+                               Style="{StaticResource FieldLabelStyle}"/>
+                    <TextBox x:Name="RBox" MaxLength="3"
+                             PreviewTextInput="DigitOnly_PreviewTextInput"
+                             TextChanged="RgbBox_TextChanged"/>
+                </DockPanel>
+                <DockPanel Grid.Column="2">
+                    <TextBlock DockPanel.Dock="Left" Text="G" Margin="0,0,6,0"
+                               Style="{StaticResource FieldLabelStyle}"/>
+                    <TextBox x:Name="GBox" MaxLength="3"
+                             PreviewTextInput="DigitOnly_PreviewTextInput"
+                             TextChanged="RgbBox_TextChanged"/>
+                </DockPanel>
+                <DockPanel Grid.Column="4">
+                    <TextBlock DockPanel.Dock="Left" Text="B" Margin="0,0,6,0"
+                               Style="{StaticResource FieldLabelStyle}"/>
+                    <TextBox x:Name="BBox" MaxLength="3"
+                             PreviewTextInput="DigitOnly_PreviewTextInput"
+                             TextChanged="RgbBox_TextChanged"/>
+                </DockPanel>
+            </Grid>
+
+            <!-- Pipeta -->
+            <Button x:Name="EyedropperButton" Margin="0,12,0,0"
+                    Style="{StaticResource SubtleButtonStyle}"
+                    Content="Pipeta - pobierz kolor z ekranu"
+                    Click="EyedropperButton_Click"/>
+        </StackPanel>
+    </Border>
+</UserControl>

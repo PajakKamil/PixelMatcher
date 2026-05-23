@@ -1,0 +1,34 @@
+<Window x:Class="AutoClicker.EyedropperWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Eyedropper"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        Background="Black"
+        Cursor="Cross">
+    <!-- Okno jest nieprzezroczyste (pokazuje zamrozony zrzut ekranu), wiec lapie mysz
+         na calej powierzchni - przezroczyste okno bylo klikalne na wylot. -->
+    <Grid x:Name="Root">
+        <Image x:Name="ScreenImage" Stretch="Fill"/>
+
+        <Border x:Name="PreviewPanel"
+                HorizontalAlignment="Left" VerticalAlignment="Top"
+                Background="#23232B" BorderBrush="#34343F" BorderThickness="1"
+                CornerRadius="8" Padding="8" IsHitTestVisible="False">
+            <Border.Effect>
+                <DropShadowEffect Color="Black" BlurRadius="14" ShadowDepth="3" Opacity="0.55"/>
+            </Border.Effect>
+            <StackPanel>
+                <Border x:Name="PreviewSwatch" Width="148" Height="48" CornerRadius="4"
+                        BorderBrush="#34343F" BorderThickness="1"/>
+                <TextBlock x:Name="PreviewLabel" Foreground="#EDEDF2" FontFamily="Consolas"
+                           FontSize="13" Margin="0,6,0,0" HorizontalAlignment="Center"/>
+                <TextBlock Text="Klik - wybierz     Esc / prawy klik - anuluj"
+                           Foreground="#9A9AA8" FontSize="11"
+                           Margin="0,3,0,0" HorizontalAlignment="Center"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>
